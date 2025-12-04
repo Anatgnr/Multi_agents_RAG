@@ -1,0 +1,49 @@
+# StackEasy - Documentation Complète
+
+## Introduction
+
+StackEasy est un système RAG (Retrieval-Augmented Generation) moderne conçu pour récupérer des informations 
+pertinentes dans une base de documents et générer des réponses synthétiques via un LLM.
+
+## Architecture
+
+Le système est composé de plusieurs modules :
+
+1. **Reader** : Lit différents formats (PDF, DOCX, TXT, MD)
+2. **Chunker** : Divise les textes en chunks avec chevauchement
+3. **Embedder** : Génère des vecteurs via Ollama (nomic-embed-text)
+4. **Vectorstore** : Stocke les embeddings dans Weaviate
+5. **Retriever** : Effectue la recherche sémantique
+6. **Answerer** : Synthétise les réponses via LLM Ollama
+
+## Utilisation
+
+Pour ingérer un document :
+```
+python main.py ingest --file document.pdf
+```
+
+Pour poser une question :
+```
+python main.py query --question "Quelle est l'architecture ?"
+```
+
+## Configuration
+
+Les variables d'environnement suivantes peuvent être configurées :
+- OLLAMA_URL : URL du serveur Ollama (défaut: http://localhost:11434)
+- OLLAMA_MODEL : Modèle LLM à utiliser (défaut: llama3)
+- OLLAMA_EMBED_MODEL : Modèle d'embedding (défaut: nomic-embed-text)
+- CHUNK_SIZE : Taille des chunks en mots (défaut: 300)
+- CHUNK_OVERLAP : Chevauchement entre chunks (défaut: 50)
+
+## Performance
+
+Le système peut traiter :
+- Documents PDF de plusieurs centaines de pages
+- Requêtes avec latence <2s en moyenne
+- Stockage de milliers de chunks dans Weaviate
+
+## Support
+
+Pour toute question ou problème, consultez la documentation technique dans le dossier Docs/.

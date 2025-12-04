@@ -1,0 +1,9 @@
+La génération augmentée par récupération, souvent appelée RAG (Retrieval Augmented Generation), est une architecture qui combine deux composants essentiels : un modèle de langage et un système de recherche. Le modèle de langage est responsable de générer des réponses cohérentes, tandis que le système de recherche fournit du contexte pertinent extrait d’une base de connaissances.
+
+L'idée principale du RAG est de permettre au modèle de travailler avec des informations externes sans avoir besoin de les mémoriser dans ses paramètres. Cela permet de réduire les hallucinations, d’améliorer la précision, et de mettre à jour les connaissances sans réentraîner le modèle.
+
+Un pipeline RAG classique comprend plusieurs étapes : ingestion du contenu, découpage en chunks, vectorisation, indexation dans une base vectorielle, récupération par similarité, et génération finale par le LLM. Chaque étape joue un rôle fondamental dans la qualité de la réponse.
+
+Le chunking est particulièrement important, car il influence la granularité des données envoyées à la base vectorielle. Des chunks trop grands diluent la sémantique. Des chunks trop petits rendent la recherche moins efficace. Un juste équilibre est nécessaire, souvent entre 150 et 300 tokens.
+
+Enfin, l’utilisation d’un LLM local avec Ollama permet d’exécuter tout le pipeline en local, ce qui est idéal pour la confidentialité des données, la maîtrise des coûts, et la flexibilité du déploiement.

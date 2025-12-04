@@ -1,0 +1,24 @@
+# StackEasy RAG Multi-Agent Project
+# Core RAG & Orchestration
+weaviate-client>=4.0.0
+crewai>=0.30.0
+ollama>=0.1.0
+
+# Document Processing & Parsing
+pypdf>=3.18.0
+python-docx>=0.8.11
+
+# HTTP & API Communication
+requests>=2.31.0
+
+# Testing Framework
+pytest>=7.4.0
+
+# Machine Learning & GPU Support
+torch>=2.0.0
+
+# Data Processing & Numerical
+numpy>=1.24.0
+
+# Configuration Management
+pyyaml>=6.0
