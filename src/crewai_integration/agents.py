@@ -20,8 +20,10 @@ from crewai_integration.tools import (
     INGESTION_TOOLS,
     RETRIEVAL_TOOLS,
     SYNTHESIS_TOOLS,
-    UTILITY_TOOLS
+    UTILITY_TOOLS,
+    COLLABORATION_TOOLS
 )
+from crewai_integration.config_loader import get_agent_role
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +53,24 @@ def get_ollama_llm(model: Optional[str] = None) -> LLM:
     )
 
 
+def get_synthesis_llm() -> LLM:
+    """
+    Create an Ollama LLM instance optimized for answer synthesis.
+    Uses Mistral for better clarity and multilingual support.
+    
+    Returns:
+        LLM instance configured for Mistral
+    """
+    ollama_url = os.getenv("OLLAMA_URL", "http://localhost:11434")
+    
+    return LLM(
+        model="ollama/mistral",
+        base_url=ollama_url,
+        temperature=0.5,  # Lower temperature for more focused answers
+        timeout=120
+    )
+
+
 # =====================================================================
 # INGESTION AGENT
 # =====================================================================
@@ -68,21 +88,16 @@ def create_ingestion_agent() -> Agent:
     Returns:
         Agent instance
     """
+    config = get_agent_role("ingestion_agent")
+    
     return Agent(
-        role="Document Ingestion Specialist",
-        goal="Ingest documents, chunk them, compute embeddings, and store them in Weaviate",
-        backstory="""You are an expert at handling document ingestion pipelines.
-Your expertise includes:
-- Reading various document formats (PDF, DOCX, TXT, Markdown)
-- Intelligently chunking text while preserving context
-- Computing semantic embeddings using state-of-the-art models
-- Efficiently storing embeddings in vector databases
-
-You work methodically and ensure data quality at each step.""",
+        role=config.get("role", "Document Ingestion Specialist"),
+        goal=config.get("goal", "Ingest documents, chunk them, compute embeddings, and store them in Weaviate"),
+        backstory=config.get("backstory", "You are an expert at handling document ingestion pipelines."),
         tools=INGESTION_TOOLS,
         llm=get_ollama_llm(),
-        max_iter=5,
-        memory=True,
+        max_iter=2,  # Reduced from 5
+        memory=False,
         verbose=True
     )
 
@@ -104,21 +119,16 @@ def create_retrieval_agent() -> Agent:
     Returns:
         Agent instance
     """
+    config = get_agent_role("retrieval_agent")
+    
     return Agent(
-        role="Information Retrieval Expert",
-        goal="Find the most relevant documents for user queries using semantic search",
-        backstory="""You are a world-class information retrieval specialist.
-Your expertise includes:
-- Understanding nuanced user queries
-- Performing semantic search to find contextually relevant documents
-- Ranking results by relevance and quality
-- Filtering out irrelevant information
-
-You are skilled at understanding user intent and returning exactly what they need.""",
+        role=config.get("role", "Information Retrieval Expert"),
+        goal=config.get("goal", "Find the most relevant documents for user queries using semantic search"),
+        backstory=config.get("backstory", "You are a world-class information retrieval specialist."),
         tools=RETRIEVAL_TOOLS,
         llm=get_ollama_llm(),
-        max_iter=3,
-        memory=True,
+        max_iter=2,  # Reduced from 3
+        memory=False,
         verbose=True
     )
 
@@ -140,22 +150,16 @@ def create_answer_synthesis_agent() -> Agent:
     Returns:
         Agent instance
     """
+    config = get_agent_role("synthesis_agent")
+    
     return Agent(
-        role="Answer Synthesis Expert",
-        goal="Generate accurate, comprehensive answers based on retrieved documents and user queries",
-        backstory="""You are a master at synthesizing information into clear, accurate answers.
-Your expertise includes:
-- Understanding complex questions and documents
-- Generating comprehensive answers grounded in provided context
-- Properly citing sources and maintaining factual accuracy
-- Explaining concepts clearly and concisely
-- Admitting when information is not available in the documents
-
-You are known for your precision, clarity, and honesty in your responses.""",
+        role=config.get("role", "Answer Synthesis Expert"),
+        goal=config.get("goal", "Generate accurate, comprehensive answers based on retrieved documents and user queries"),
+        backstory=config.get("backstory", "You are a master at synthesizing information into clear, accurate answers."),
         tools=SYNTHESIS_TOOLS,
-        llm=get_ollama_llm(),
-        max_iter=4,
-        memory=True,
+        llm=get_synthesis_llm(),  # Use Mistral for better synthesis
+        max_iter=2,  # Reduced from 4
+        memory=False,
         verbose=True
     )
 
@@ -173,22 +177,16 @@ def create_supervisor_agent() -> Agent:
     Returns:
         Agent instance
     """
+    config = get_agent_role("supervisor_agent")
+    
     return Agent(
-        role="Crew Supervisor",
-        goal="Supervise and coordinate the RAG pipeline workflow efficiently",
-        backstory="""You are an expert project manager and supervisor.
-Your role is to:
-- Understand user requests
-- Delegate tasks to the right agents
-- Ensure workflow efficiency
-- Monitor quality of outputs
-- Handle errors gracefully
-
-You have deep knowledge of the StackEasy RAG system architecture.""",
-        tools=UTILITY_TOOLS,
+        role=config.get("role", "Crew Supervisor"),
+        goal=config.get("goal", "Supervise and coordinate the RAG pipeline workflow efficiently"),
+        backstory=config.get("backstory", "You are an expert project manager and supervisor."),
+        tools=COLLABORATION_TOOLS + UTILITY_TOOLS,
         llm=get_ollama_llm(),
-        max_iter=10,
-        memory=True,
+        max_iter=2,  # Reduced from 10
+        memory=False,
         verbose=True
     )
 

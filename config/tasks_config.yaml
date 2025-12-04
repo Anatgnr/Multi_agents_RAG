@@ -1,0 +1,67 @@
+# StackEasy RAG - Tasks Configuration
+# Defines descriptions and expected outputs for all RAG tasks
+
+ingest_document_task:
+  description: |
+    Ingérez et traitez un document en utilisant les outils disponibles:
+    1. Utilisez l'outil read_document avec file_path: {file_path}
+    2. Utilisez l'outil chunk_text avec les pages de l'étape 1, chunk_size: {chunk_size}, overlap: {overlap}
+    3. Utilisez l'outil compute_embeddings_tool avec les chunks de l'étape 2
+    4. Utilisez l'outil store_in_weaviate avec les chunks et les embeddings, reset: {reset}
+    
+    Retournez un message de confirmation indiquant que tous les chunks ont été stockés avec succès.
+  expected_output: |
+    Un message de confirmation indiquant que toutes les étapes ont été complétées avec succès, 
+    incluant le nombre total de chunks stockés.
+
+retrieve_documents_task:
+  description: |
+    Recherchez et récupérez les documents les plus pertinents pour la requête utilisateur.
+    
+    Requête utilisateur: {query}
+    Nombre de résultats nécessaires: {top_k}
+    
+    Votre tâche:
+    1. Comprenez ce que l'utilisateur demande
+    2. Recherchez dans la base de données vectorielle les documents pertinents
+    3. Retournez les {top_k} chunks de documents les plus pertinents
+    4. Incluez les informations de source et les numéros de page
+    
+    Retournez les documents avec le contenu complet pour que l'agent de synthèse puisse les utiliser.
+  expected_output: |
+    Une liste complète des {top_k} chunks de documents les plus pertinents incluant:
+    - Le contenu texte complet du document
+    - Le nom du fichier source
+    - Le numéro de page
+    - Une brève explication de la pertinence
+    
+    Le nombre total de documents trouvés
+
+synthesize_answer_task:
+  description: |
+    Générez une réponse complète et structurée basée sur les documents récupérés.
+    
+    Question de l'utilisateur: {query}
+    Documents récupérés: {documents}
+    
+    Votre tâche:
+    1. Analysez la question de l'utilisateur avec attention
+    2. Examinez tous les documents récupérés
+    3. Extrayez les informations pertinentes qui répondent à la question
+    4. Synthétisez une réponse claire et bien structurée
+    5. Citez les sources pour chaque fait que vous utilisez
+    6. Si des informations clés manquent, reconnaissez-le
+    
+    Important: Retournez UNIQUEMENT la réponse finale sans aucun processus de raisonnement interne.
+    Format: Réponse en langage naturel et propre avec des citations appropriées.
+  expected_output: |
+    Une réponse bien structurée et complète qui:
+    - Répond directement à la question de l'utilisateur
+    - Utilise uniquement les informations des documents fournis
+    - Inclut des citations (par exemple, "selon le Document X")
+    - Est claire et concise
+    - Reconnaît toute limitation ou information manquante
+    - Est formatée en texte brut, sans markdown ou blocs de code
+    
+    Format d'exemple: "La réponse est [réponse claire]. Ceci est confirmé par le Document 0 qui affirme [citation pertinente]."
+    (Sources: Document 0, 1)

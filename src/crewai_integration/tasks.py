@@ -15,6 +15,7 @@ import logging
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from crewai import Task
+from crewai_integration.config_loader import get_task_config
 
 logger = logging.getLogger(__name__)
 
@@ -33,21 +34,11 @@ def create_ingest_document_task(agent) -> Task:
     Returns:
         Task instance
     """
+    config = get_task_config("ingest_document_task")
+    
     return Task(
-        description="""Ingest and process a document:
-1. Read the document from {file_path}
-2. Chunk the text into {chunk_size} word chunks with {overlap} word overlap
-3. Compute embeddings for all chunks
-4. Store chunks and embeddings in Weaviate
-
-Ensure all steps are completed successfully and report the number of chunks stored.""",
-        expected_output="""A detailed report with:
-- Number of pages extracted
-- Number of chunks created
-- Number of embeddings computed
-- Number of chunks successfully stored in Weaviate
-- Total processing time
-- Any errors encountered""",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )
@@ -67,21 +58,11 @@ def create_retrieve_documents_task(agent) -> Task:
     Returns:
         Task instance
     """
+    config = get_task_config("retrieve_documents_task")
+    
     return Task(
-        description="""Search for documents relevant to the user query:
-1. Understand the user's query: {query}
-2. Embed the query using the same model as the documents
-3. Search Weaviate for the top {top_k} most similar documents
-4. Evaluate relevance and return the most useful documents
-
-Focus on finding documents that directly answer or relate to the user's query.""",
-        expected_output="""A comprehensive list of relevant documents with:
-- Document text content
-- Source file path
-- Page number (if available)
-- Relevance score
-- Brief explanation of why each document is relevant
-- Total number of documents found""",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )
@@ -101,28 +82,11 @@ def create_synthesize_answer_task(agent) -> Task:
     Returns:
         Task instance
     """
+    config = get_task_config("synthesize_answer_task")
+    
     return Task(
-        description="""Generate a comprehensive answer based on retrieved documents:
-1. Review the user's query: {query}
-2. Analyze all provided documents: {documents}
-3. Extract relevant information from the documents
-4. Synthesize a clear, accurate answer that directly addresses the query
-5. Cite sources for each piece of information
-6. If information is incomplete or missing, acknowledge this
-
-Rules:
-- Only use information from provided documents
-- Don't invent or assume information
-- Cite specific sources for each claim
-- Keep the answer concise but complete
-- If you can't find an answer, say so explicitly""",
-        expected_output="""A well-structured answer containing:
-- Direct answer to the user's query
-- Supporting evidence from the documents
-- Source citations (document references)
-- Confidence level in the answer
-- Any caveats or limitations
-- Suggestion for follow-up questions if needed""",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )
@@ -134,14 +98,10 @@ Rules:
 
 def create_workflow_ingest_task(agent) -> Task:
     """Task for ingestion in a multi-step workflow."""
+    config = get_task_config("ingest_document_task")
     return Task(
-        description="""Complete document ingestion workflow:
-File path: {file_path}
-Chunk size: {chunk_size}
-Overlap: {overlap}
-
-Execute the full pipeline: read → chunk → embed → store""",
-        expected_output="Number of chunks successfully ingested",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )
@@ -149,13 +109,10 @@ Execute the full pipeline: read → chunk → embed → store""",
 
 def create_workflow_retrieve_task(agent) -> Task:
     """Task for retrieval in a multi-step workflow."""
+    config = get_task_config("retrieve_documents_task")
     return Task(
-        description="""Retrieve documents for the query:
-Query: {query}
-Top-k: {top_k}
-
-Find and return the most relevant documents.""",
-        expected_output="List of top-k relevant documents with scores",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )
@@ -163,13 +120,10 @@ Find and return the most relevant documents.""",
 
 def create_workflow_answer_task(agent) -> Task:
     """Task for answer synthesis in a multi-step workflow."""
+    config = get_task_config("synthesize_answer_task")
     return Task(
-        description="""Generate answer from retrieved documents:
-Query: {query}
-Documents: {documents}
-
-Create a comprehensive, cited answer.""",
-        expected_output="Synthesized answer with sources",
+        description=config.get("description", ""),
+        expected_output=config.get("expected_output", ""),
         agent=agent,
         async_execution=False
     )

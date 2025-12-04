@@ -111,7 +111,7 @@ st.divider()
 # TABS
 # =====================================================================
 
-tab1, tab2, tab3 = st.tabs(["📤 Upload Documents", "💬 Chat", "📊 Statistics"])
+tab1, tab2, tab3, tab4 = st.tabs(["📤 Upload Documents", "💬 Chat", "📚 Documents", "📊 Statistics"])
 
 # =====================================================================
 # TAB 1: UPLOAD DOCUMENTS
@@ -269,6 +269,15 @@ with tab1:
                     st.markdown(f"❌ **{result['filename']}** - Failed")
                     if "error" in result:
                         st.error(result["error"])
+            
+            # Refresh app to update stats in other tabs
+            st.divider()
+            if success_count > 0:
+                st.success(f"✅ Successfully ingested {success_count} document(s)!")
+                st.info("💡 Switch to the **📚 Documents** or **📊 Statistics** tab to see your ingested documents.")
+                import time
+                time.sleep(1)
+                st.rerun()
 
 # =====================================================================
 # TAB 2: CHAT
@@ -358,10 +367,86 @@ with tab2:
         st.rerun()
 
 # =====================================================================
-# TAB 3: STATISTICS
+# TAB 3: DOCUMENTS BROWSER
 # =====================================================================
 
 with tab3:
+    st.header("📚 Stored Documents")
+    
+    try:
+        client = st.session_state.weaviate_client
+        
+        # Get all documents grouped by source
+        chunks_by_source = client.get_chunks_by_source()
+        
+        if not chunks_by_source:
+            st.info("📭 No documents in the database yet. Upload documents in the first tab!")
+        else:
+            # Summary metrics
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                total_chunks = sum(len(chunks) for chunks in chunks_by_source.values())
+                st.metric("Total Chunks", total_chunks)
+            
+            with col2:
+                st.metric("Total Sources", len(chunks_by_source))
+            
+            with col3:
+                st.metric("Avg Chunks/Source", f"{total_chunks / len(chunks_by_source):.1f}")
+            
+            st.divider()
+            
+            # Display documents by source
+            st.markdown("### Documents by Source")
+            
+            for source in sorted(chunks_by_source.keys()):
+                chunks = chunks_by_source[source]
+                
+                with st.expander(f"📄 {source} ({len(chunks)} chunks)", expanded=False):
+                    # Source info
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.write(f"**Chunks**: {len(chunks)}")
+                    with col2:
+                        total_chars = sum(len(chunk["text"]) for chunk in chunks)
+                        st.write(f"**Total chars**: {total_chars:,}")
+                    with col3:
+                        first_chunk = chunks[0]
+                        st.write(f"**First page**: {first_chunk.get('page', 'N/A')}")
+                    
+                    # Display each chunk
+                    for i, chunk in enumerate(chunks):
+                        chunk_col1, chunk_col2 = st.columns([1, 4])
+                        
+                        with chunk_col1:
+                            st.caption(f"Chunk #{i+1} (idx: {chunk.get('chunk_index', i)})")
+                        
+                        with chunk_col2:
+                            if chunk.get('page'):
+                                st.caption(f"📖 Page {chunk['page']}")
+                        
+                        # Chunk text
+                        with st.container(border=True):
+                            st.write(chunk["text"][:500] + ("..." if len(chunk["text"]) > 500 else ""))
+                            
+                            # Metadata
+                            meta_col1, meta_col2, meta_col3 = st.columns(3)
+                            with meta_col1:
+                                st.caption(f"🔑 ID: {chunk.get('chunk_id', 'N/A')[:12]}...")
+                            with meta_col2:
+                                tokens = (chunk.get('end_token', 0) or 0) - (chunk.get('start_token', 0) or 0)
+                                st.caption(f"📊 Tokens: {tokens if tokens > 0 else 'N/A'}")
+                            with meta_col3:
+                                st.caption(f"🆔 UUID: {str(chunk.get('uuid', 'N/A'))[:12]}...")
+    
+    except Exception as e:
+        st.error(f"Error loading documents: {e}")
+
+# =====================================================================
+# TAB 4: STATISTICS
+# =====================================================================
+
+with tab4:
     st.header("📊 Vector Database Statistics")
     
     try:

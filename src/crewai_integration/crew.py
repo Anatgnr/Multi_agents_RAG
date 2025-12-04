@@ -28,6 +28,7 @@ from crewai_integration.tasks import (
     create_retrieve_documents_task,
     create_synthesize_answer_task
 )
+from crewai_integration.shared_memory import get_shared_memory, reset_shared_memory
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ class StackEasyRagCrew:
                 process="hierarchical",
                 manager_llm=get_ollama_llm(),
                 verbose=verbose,
-                memory=True
+                memory=False
             )
         else:
             self.crew = Crew(
@@ -99,7 +100,7 @@ class StackEasyRagCrew:
                 ],
                 process="sequential",
                 verbose=verbose,
-                memory=True
+                memory=False
             )
         
         logger.info("✅ StackEasy RAG Crew initialized")
@@ -116,7 +117,7 @@ class StackEasyRagCrew:
         reset: bool = False
     ) -> Dict[str, Any]:
         """
-        Ingest a document using the IngestionAgent.
+        Ingest a document directly using tools (bypasses agent for reliability).
         
         Args:
             file_path: Path to the document
@@ -127,39 +128,60 @@ class StackEasyRagCrew:
         Returns:
             Result dict with ingestion status and metadata
         """
-        logger.info(f"📄 Starting ingestion workflow for: {file_path}")
-        
-        inputs = {
-            "file_path": file_path,
-            "chunk_size": chunk_size,
-            "overlap": overlap,
-            "reset": reset
-        }
+        logger.info(f"📄 Starting direct ingestion workflow for: {file_path}")
         
         try:
-            # Create single-agent crew for ingestion
-            ingestion_crew = Crew(
-                agents=[self.ingestion_agent],
-                tasks=[self.ingest_task],
-                process="sequential",
-                verbose=self.verbose,
-                memory=True
+            # Import internal functions directly (not Tool objects)
+            from crewai_integration.tools import (
+                _read_document,
+                _chunk_text,
+                _compute_embeddings,
+                _store_in_weaviate
             )
             
-            result = ingestion_crew.kickoff(inputs=inputs)
+            # Step 1: Read document
+            logger.info(f"📖 Step 1/4: Reading document...")
+            pages = _read_document(file_path)
+            if not pages:
+                raise ValueError(f"Failed to read document: {file_path}")
+            logger.info(f"   ✅ {len(pages)} page(s) extracted")
             
-            logger.info("✅ Ingestion workflow completed successfully")
+            # Step 2: Chunk text
+            logger.info(f"✂️  Step 2/4: Chunking text (size={chunk_size}, overlap={overlap})...")
+            chunks = _chunk_text(pages, chunk_size=chunk_size, overlap=overlap)
+            if not chunks:
+                raise ValueError("Failed to chunk document")
+            logger.info(f"   ✅ {len(chunks)} chunk(s) created")
+            
+            # Step 3: Compute embeddings
+            logger.info(f"🧠 Step 3/4: Computing embeddings...")
+            embeddings = _compute_embeddings(chunks)
+            if not embeddings or len(embeddings) != len(chunks):
+                raise ValueError(f"Embedding mismatch: {len(embeddings)} vs {len(chunks)}")
+            logger.info(f"   ✅ {len(embeddings)} embedding(s) generated")
+            
+            # Step 4: Store in Weaviate
+            logger.info(f"💾 Step 4/4: Storing in Weaviate...")
+            store_result = _store_in_weaviate(chunks, embeddings, reset=reset)
+            logger.info(f"   ✅ {store_result}")
+            
+            logger.info("✅ Direct ingestion workflow completed successfully")
             
             return {
                 "success": True,
                 "workflow": "ingestion",
                 "file_path": file_path,
-                "result": result,
+                "pages": len(pages),
+                "chunks": len(chunks),
+                "embeddings": len(embeddings),
+                "result": store_result,
                 "chunk_size": chunk_size,
                 "overlap": overlap
             }
         except Exception as e:
             logger.error(f"❌ Ingestion workflow failed: {e}")
+            import traceback
+            traceback.print_exc()
             return {
                 "success": False,
                 "workflow": "ingestion",
@@ -174,50 +196,120 @@ class StackEasyRagCrew:
     def answer_question(
         self,
         query: str,
-        top_k: int = 5
+        top_k: int = 5,
+        use_shared_memory: bool = True
     ) -> Dict[str, Any]:
         """
-        Answer a user question using the complete RAG workflow.
+        Answer a user question using multi-agent orchestration with shared memory.
         
-        Executes: Retrieve documents → Synthesize answer
+        Orchestrates: Retrieval Agent → Synthesis Agent (via Supervisor)
+        Uses shared memory to pass context between agents.
         
         Args:
             query: User question
             top_k: Number of documents to retrieve
+            use_shared_memory: Whether to use shared memory for inter-agent communication
         
         Returns:
             Result dict with answer and metadata
         """
-        logger.info(f"❓ Starting query workflow for: {query}")
-        
-        inputs = {
-            "query": query,
-            "top_k": top_k
-        }
+        logger.info(f"❓ Starting multi-agent query workflow for: {query}")
+        logger.info(f"   Shared memory: {'Enabled' if use_shared_memory else 'Disabled'}")
         
         try:
-            # Create query crew (retrieval + synthesis)
+            # Initialize shared memory if enabled
+            if use_shared_memory:
+                memory = get_shared_memory()
+                memory.clear()  # Clear previous query data
+                memory.store_query(query, top_k=top_k)
+                logger.info("✅ Query stored in shared memory")
+            
+            inputs = {
+                "query": query,
+                "top_k": top_k,
+                "documents": ""  # Will be populated by retrieval agent
+            }
+            
+            # Create query crew with sequential process (faster)
+            # Sequential: retrieval → synthesis (no supervisor overhead)
             query_crew = Crew(
-                agents=[self.retrieval_agent, self.synthesis_agent],
-                tasks=[self.retrieve_task, self.synthesize_task],
-                process="sequential",
-                verbose=self.verbose,
-                memory=True
+                agents=[
+                    self.retrieval_agent,
+                    self.synthesis_agent
+                ],
+                tasks=[
+                    self.retrieve_task,
+                    self.synthesize_task
+                ],
+                process="sequential",  # Changed from hierarchical for speed
+                verbose=True,
+                memory=False
             )
             
+            logger.info("🚀 Starting multi-agent orchestration...")
             result = query_crew.kickoff(inputs=inputs)
             
-            logger.info("✅ Query workflow completed successfully")
+            # Extract answer from CrewOutput
+            answer = str(result).strip() if result else "No answer generated"
+            
+            logger.info(f"Raw crew result type: {type(result)}")
+            logger.info(f"Raw result (first 500 chars): {answer[:500]}")
+            
+            # Handle CrewOutput object
+            if hasattr(result, 'output'):
+                answer = str(result.output).strip()
+            
+            # Clean up CrewAI formatting artifacts
+            if "Final Answer:" in answer:
+                answer = answer.split("Final Answer:")[-1].strip()
+            
+            # Remove thought/action patterns
+            lines = []
+            for line in answer.split('\n'):
+                line = line.strip()
+                if line and not any(x in line for x in ['Thought:', 'Action:', 'Observation:', 'Tool:', 'Tool Input:']):
+                    lines.append(line)
+            
+            answer = ' '.join(lines).strip() if lines else answer
+            
+            # Clean up document references
+            import re
+            sources_match = re.search(r'Sources?\s*:\s*([\[\d,\s\]]+)', answer, re.IGNORECASE)
+            sources_text = None
+            
+            if sources_match:
+                sources_str = sources_match.group(1)
+                source_nums = re.findall(r'\[?(\d+)\]?', sources_str)
+                if source_nums:
+                    unique_sources = sorted(set(source_nums))
+                    sources_text = f"(Sources: Document {', '.join(unique_sources)})"
+                answer = re.sub(r'Sources?\s*:\s*[\[\d,\s\]]*', '', answer, flags=re.IGNORECASE)
+            
+            answer = ' '.join(answer.split()).strip()
+            
+            if sources_text:
+                answer = f"{answer} {sources_text}"
+            
+            # Store answer in shared memory if enabled
+            if use_shared_memory:
+                memory = get_shared_memory()
+                memory.store_answer(answer, agent="synthesis_agent", sources=None)
+                memory.print_stats()
+                logger.info("✅ Answer stored in shared memory")
+            
+            logger.info("✅ Multi-agent query workflow completed successfully")
             
             return {
                 "success": True,
                 "workflow": "query",
                 "query": query,
-                "result": result,
+                "result": answer,
                 "top_k": top_k
             }
         except Exception as e:
             logger.error(f"❌ Query workflow failed: {e}")
+            import traceback
+            traceback.print_exc()
             return {
                 "success": False,
                 "workflow": "query",

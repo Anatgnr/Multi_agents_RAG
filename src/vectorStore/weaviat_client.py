@@ -229,6 +229,60 @@ class WeaviateClient:
             logger.error(f"❌ Erreur suppression collection: {e}")
             return False
 
+    def get_all_chunks(self, limit: int = 1000) -> List[Dict]:
+        """
+        Récupère tous les chunks stockés.
+        
+        Args:
+            limit: Nombre maximum de chunks à retourner
+            
+        Returns:
+            Liste de tous les chunks avec leurs métadonnées
+        """
+        try:
+            collection = self.client.collections.get(self.class_name)
+            results = collection.query.fetch_objects(limit=limit)
+            
+            formatted_results = [
+                {
+                    "text": obj.properties.get("text", ""),
+                    "source": obj.properties.get("source", "Unknown"),
+                    "page": obj.properties.get("page"),
+                    "chunk_id": obj.properties.get("chunk_id"),
+                    "chunk_index": obj.properties.get("chunk_index"),
+                    "start_token": obj.properties.get("start_token"),
+                    "end_token": obj.properties.get("end_token"),
+                    "uuid": obj.uuid
+                }
+                for obj in results.objects
+            ]
+            logger.info(f"📚 Récupéré {len(formatted_results)} chunks")
+            return formatted_results
+        except Exception as e:
+            logger.error(f"❌ Erreur récupération chunks: {e}")
+            return []
+
+    def get_chunks_by_source(self) -> Dict[str, List[Dict]]:
+        """
+        Récupère tous les chunks groupés par source.
+        
+        Returns:
+            Dictionnaire {source: [chunks]}
+        """
+        try:
+            all_chunks = self.get_all_chunks()
+            grouped = {}
+            for chunk in all_chunks:
+                source = chunk["source"]
+                if source not in grouped:
+                    grouped[source] = []
+                grouped[source].append(chunk)
+            logger.info(f"📚 Groupé {len(all_chunks)} chunks en {len(grouped)} sources")
+            return grouped
+        except Exception as e:
+            logger.error(f"❌ Erreur groupage chunks: {e}")
+            return {}
+
     def reset(self) -> bool:
         """Réinitialise: supprime et recrée le schéma."""
         try:
