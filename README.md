@@ -186,6 +186,62 @@ StackEasy/
 └── README.md                        # This file
 ```
 
+## 🌐 Interface Web (Streamlit)
+
+### Démarrage rapide
+
+Lancez l'interface web avec une seule commande:
+
+**Windows** :
+```bash
+run_app.bat
+```
+
+**Linux/Mac** :
+```bash
+bash run_app.sh
+```
+
+**Manuel** :
+```bash
+conda activate StackEasy_env
+python run_app.py
+```
+
+L'interface s'ouvrira automatiquement à `http://localhost:8501`
+
+### Fonctionnalités de l'Interface
+
+#### 📤 Onglet "Upload Documents"
+- **Téléchargement de fichiers** : Drag & drop ou sélection manuelle
+- **Format supportés** : PDF, DOCX, TXT, MD
+- **Options avancées** :
+  - Taille des chunks (100-1000 mots)
+  - Overlap entre chunks (0-200 mots)
+  - Option de réinitialisation de la BD avant ingestion
+- **Suivi en temps réel** : Progression de traitement et résultats
+
+#### 💬 Onglet "Chat"
+- **Chat interactif** : Posez des questions sur vos documents
+- **Historique** : Conversation conservée pendant la session
+- **Paramétrage** : Ajustez le nombre de documents récupérés (top-k)
+- **Réponses intelligentes** : Synthèse via LLM sur les documents pertinents
+
+#### 📊 Onglet "Statistics"
+- **Statistiques de la BD** : Nombre de chunks, dimensions, modèle
+- **Infos de stockage** : Détails du schéma Weaviate
+- **Gestion** : Options de réinitialisation de la base
+
+### Exemple d'utilisation
+
+1. **Initialiser** : Réinitialiser la BD (⚠️ Danger Zone)
+2. **Charger** : Télécharger 1+ documents via l'onglet Upload
+3. **Attendre** : Laisser les agents traiter (chunking, embedding, stockage)
+4. **Interroger** : Passer à l'onglet Chat et poser des questions
+5. **Vérifier** : Voir les stats dans l'onglet Statistics
+
+---
+
 ## 🧪 Tests
 
 ### Lancer tous les tests
